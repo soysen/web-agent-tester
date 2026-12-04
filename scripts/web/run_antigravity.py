@@ -144,14 +144,16 @@ def run_antigravity_agent(env=None):
             f"- 擷取畫面與座標：`{env_prefix} {py_exe} {ROOT}/scripts/web/screen.py {out_dir} <NN>`（NN = 01, 02...），接著用 read_file 檢視 `{out_dir}/<NN>.png`。\n"
             f"- 互動手勢：`{env_prefix} PATH={Path(py_exe).parent}:$PATH bash {ROOT}/scripts/web/gesture.sh tap X Y | hover X Y | scroll down|up | choose X Y \"選項\" | back | enter | reload`\n"
             f"- 輸入文字：`{env_prefix} {py_exe} {ROOT}/scripts/web/type.py \"文字\"`\n\n"
-            f"【步數預算】請執行約 {max_actions} 步關鍵操作（每步後截圖檢視），重點檢查 RWD 破版、浮動元件重疊遮擋、流程卡死、API/靜態資源 HTTP 4xx/5xx、Console 錯誤與無障礙問題。\n\n"
+            f"【走流程，不要捲動看頁面】第一張截圖後，用元素清單列出主要入口（CTA、連結、導覽）並排成流程（如「新用戶預約」「查看預約紀錄」「查設定教學」），一次走一條到終點、登入牆或錯誤頁才換下一條，並記錄每條流程到達哪一步；長頁面用元素清單與 overflow/a11y 警告抽查，每頁最多捲動 2 次；座標只取自最近一次 screen.py 輸出，點完沒變先重新截圖、用正確座標重試一次；每個動作後必須先看截圖才能下一步，禁止批次捲動。\n"
+            f"【步數預算】只計導覽步（換頁/URL 改變、開 modal、送出表單；捲動、展開 FAQ、截圖、hover 不計）：最多 {max_actions} 個導覽步（輸出的 `nav steps: n/預算` 與 {out_dir}/nav.json 會計數）。重點檢查 RWD 破版、浮動元件重疊遮擋、流程卡死、API/靜態資源 HTTP 4xx/5xx、Console 錯誤與無障礙問題。\n\n"
             f"【強制繁體中文三段式診斷規範 — 嚴禁輸出英文標題】\n"
             f"所有輸出必須 **100% 使用繁體中文**（僅 URL、API 路徑、CSS 屬性或檔名保留原文），每個問題都必須明確指出「現象」、「癥結原因」與「具體修正方式」：\n"
             f"1. 寫入 `{out_dir}/report.md`（繁體中文）：\n"
+            f"   - 「流程覆蓋表」：`| 流程名稱 | 起點 | 終點 | 是否完成 | 阻擋點 |`（沒走到的流程也要列）。\n"
             f"   - 開頭「重點結論」用 2–3 句話點出最關鍵阻斷與破版問題。\n"
             f"   - 依嚴重度（阻斷 / 重大 / 次要 / 微瑕）列出每項問題，包含：發生畫面與截圖編號、**問題現象**、**問題癥結（例如哪支 API 回應 500/502、哪個 CSS 定位造成遮擋）**、**具體修正建議**。\n"
             f"2. 寫入 `{out_dir}/findings.json`，格式必須完全符合下列欄位：\n"
-            f'{{"score": 6, "form_factor": "{form_factor}", "summary": "兩句繁體中文總結最核心問題與影響", '
+            f'{{"score": 6, "form_factor": "{form_factor}", "actions": 導覽步數, "flows": [{{"name": "流程名稱", "start": "起點", "reached": "到達的最後一步", "completed": true, "blocker": ""}}], "summary": "兩句繁體中文總結最核心問題與影響", '
             f'"issues": [{{"title": "繁體中文一句話點出問題現象與影響", "severity": "blocker|major|minor|cosmetic", '
             f'"screen": "繁體中文畫面名稱", "screens": ["01", "02"], '
             f'"root_cause": "繁體中文點破技術癥結（如特定 API 502、圖片 500、fixed 元素未留邊距、無關閉鈕）", '

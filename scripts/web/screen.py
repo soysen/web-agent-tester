@@ -28,6 +28,9 @@ def lines(state, png):
         out.append(f"scrolled {state['scroll']} of {state['max']} px ({round(100 * state['scroll'] / state['max'])}%)")
     else:
         out.append("the page itself does not scroll (a box on it may)")
+    if state.get("scroll_limit"):
+        out.append(f"scrolls on this page: {state.get('scrolls_on_page', 0)}/{state['scroll_limit']} (limit per page); "
+                   f"nav steps so far: {state.get('nav_steps', 0)}" + (f"/{state['nav_budget']}" if state.get("nav_budget") else ""))
     if state.get("tabs", 1) > 1:
         out.append(f"{state['tabs']} tabs open, the newest in front (back closes it)")
     seen = set()

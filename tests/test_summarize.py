@@ -293,3 +293,18 @@ class Walkthrough(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Flows(unittest.TestCase):
+    def test_flow_coverage_table_and_old_format(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_run(tmp, {
+                "tom": {"score": 7, "actions": 6, "issues": [], "flows": [
+                    {"name": "New booking", "start": "Home", "reached": "Login wall", "completed": False, "blocker": "login"},
+                    {"name": "History", "start": "Home", "reached": "List", "completed": True}]},
+                "old": {"score": 5, "issues": []}})
+            rows = summarize.load_flows(tmp)
+            md = summarize.render([], [], [], False, None, None, rows)
+        self.assertEqual(len(rows), 2)
+        self.assertIn("1 of 2 flows completed", md)
+        self.assertIn("| tom | New booking | Home | Login wall | no | login |", md)

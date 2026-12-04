@@ -40,6 +40,21 @@ Web (the site in a mobile or desktop browser)
   main screen), open that screen again and look. Many apps read settings only when a screen opens.
 - Budget: about 30 actions, then write the report. Use it: stop earlier only if the app
   crashes twice, or after 4 different attempts on the same blocked step.
+  PLATFORM=web: the budget counts NAVIGATION steps only (`WEB_MAX_NAV`, default 10): a new page / URL,
+  a modal that opens, a form that is sent. Scrolling, opening an FAQ / accordion, screenshots and hover
+  are free, but a page may be scrolled at most 2 times (the browser refuses more). Gesture output ends
+  with `nav steps: n/budget`.
+- PLATFORM=web, flows first (not scrolling): after the first screenshot, list every main entry point
+  from the element list (CTAs, links, navigation) and order them into flows a user has (e.g. "new
+  booking", "booking history", "setup guide"). Walk ONE flow at a time to its end, a login wall or an
+  error page, then start the next. Do not scroll a long page to the bottom: use the element list and
+  the overflow / accessibility warnings, and check each of these once: first screen, main CTA, state
+  kept after going back.
+- PLATFORM=web, coordinates come only from the latest `screen.py` output. If a tap changes neither
+  the URL nor the screen, take a new screenshot, then retry ONCE with the right coordinates. Rule out
+  your own mistake before you report a defect.
+- PLATFORM=web, never batch: after every single action (including scroll) look at the new screenshot
+  before the next action. Never scroll several times and look afterwards.
 - Write everything under `results/<persona>/`. Nothing else.
 
 ## What to check (adapt to your app)
@@ -48,7 +63,9 @@ Web (the site in a mobile or desktop browser)
 3. Layout on THIS device: cut text, buttons hidden by the keyboard, notch or home bar,
    large text sizes, dark mode contrast.
 4. Error and empty states: no network answer, empty lists, wrong input.
-5. Accessibility: when `screen.py` ends with an `accessibility check` line (controls with no
+5. PLATFORM=web: flow coverage. Every flow you listed gets a row in the flow coverage table
+   (name, start, end, completed, blocker), also those you did not reach (say why).
+6. Accessibility: when `screen.py` ends with an `accessibility check` line (controls with no
    name, touch targets under 48 dp / 44 pt), look at those controls on the screenshot. Report
    each kind once, with the screens where you saw it: minor, unless it stops a task.
 
@@ -56,9 +73,13 @@ Web (the site in a mobile or desktop browser)
 Write both files with the Write tool (writing through the shell is blocked).
 1. `results/<persona>/report.md`
    - 5-line summary with the device.
+   - PLATFORM=web: a "Flow coverage" table (`| Flow | Start | End | Completed | Blocker |`).
    - Issues, most severe first. For each: screenshot number(s), steps to reproduce,
      actual result, expected result, severity (blocker / major / minor / cosmetic).
    - Device-specific layout problems (same format, shorter).
    - The persona's opinion in their own words: would they keep the app? score /10.
 2. `results/<persona>/findings.json`:
    `{"score": 7, "issues": [{"title": "...", "severity": "major", "screen": "Sign-up", "screens": ["05", "06"]}]}`
+   PLATFORM=web: `actions` = number of navigation steps only (the `nav steps` counter), and add
+   `"flows": [{"name": "New booking", "start": "Home", "reached": "Confirmation page", "completed": true, "blocker": ""}]`
+   (one entry per flow, `reached` = the last step you got to).

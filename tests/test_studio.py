@@ -19,6 +19,15 @@ import studio  # noqa: E402
 
 
 class StudioUnitTests(unittest.TestCase):
+    def test_agent_prompt_is_flow_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr = studio.StudioManager(Path(tmp))
+            run_dir = Path(tmp) / "web-x"
+            meta = {"run_id": "web-x", "url": "http://localhost:3000/", "plan_name": "t", "personas": ["tom"], "max_nav": 10}
+            prompt = mgr.build_agent_prompt(run_dir, meta)
+        for needle in ("流程清單", "導覽步", "每頁最多捲動 2 次", "流程覆蓋表", '"flows"', "WEB_MAX_SCROLL", "禁止連續捲動"):
+            self.assertIn(needle, prompt)
+
     def test_web_personas_include_mobile_and_desktop(self):
         personas = studio.load_web_personas()
         forms = {p["form_factor"] for p in personas}

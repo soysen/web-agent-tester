@@ -112,7 +112,8 @@ def run_gh_models_agent(env=None):
     model = raw_model if ("/" in raw_model or raw_model.startswith("gpt-")) else "openai/gpt-4.1-mini"
 
     port = int(env.get("WEB_PORT") or "9333")
-    max_turns = max(3, min(18, int(env.get("WEB_MAX_NAV") or "8")))
+    nav_budget = max(1, int(env.get("WEB_MAX_NAV") or "8"))
+    max_turns = max(3, min(36, nav_budget * 3))  # screenshots and scrolls are free; the navigation budget ends the run first
     out_dir = Path(env.get("WEB_TRACE_DIR") or f"results/{persona}").resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     runner_temp = env.get("RUNNER_TEMP") or str(out_dir)
@@ -144,17 +145,21 @@ def run_gh_models_agent(env=None):
         f"你是資深網站測試員，扮演角色 '{persona}' 使用 '{dev_name}'（{form_factor} 瀏覽器，"
         f"主題={env.get('THEME', 'light')}，語系={env.get('LOCALE', 'en-US')}）。\n"
         f"請檢視每張截圖與元件座標清單，找出 RWD 破版、橫向溢位、元件重疊遮擋、失效按鈕、HTTP/Console 錯誤與無障礙問題。\n"
+        f"測試方式是「走流程」而非捲動：先從第一張截圖的元素清單列出主要入口（CTA、連結、導覽），排成流程（如「新用戶預約」「查看紀錄」），"
+        f"一次走一條流程到終點、登入牆或錯誤頁才換下一條；不要逐段捲完長頁面（每頁最多捲 2 次）；座標只能取自最新截圖的元素清單；"
+        f"點完若畫面沒變，先確認再用正確座標重試一次，排除自己的失誤才算問題。步數只計導覽步（換頁、開 modal、送出表單），預算 {nav_budget} 步。\n"
         f"僅回傳 JSON。若需繼續下一步操作：\n"
         f'{{"done": false, "thought": "簡短理由", "action": {{"cmd": "tap|hover|scroll|type|choose|back", "x": 120, "y": 340, "dir": "down", "text": "..."}}}}\n'
         f"若已完成探索或達步數上限，請一律以**繁體中文**輸出三段式重點診斷報告（嚴禁英文標題）：\n"
         f'{{"done": true, "score": 8, "summary": "兩句繁體中文重點指出最關鍵問題", '
+        f'"flows": [{{"name": "流程名稱", "start": "起點", "reached": "到達的最後一步", "completed": true, "blocker": ""}}], '
         f'"issues": [{{"title": "繁體中文一句話點破問題現象與影響", "severity": "blocker|major|minor|cosmetic", "screen": "繁體中文畫面名稱", "screens": ["01"], "root_cause": "繁體中文說明問題癥結原因", "fix": "繁體中文說明具體修正建議"}}]}}'
     )
 
     history = []
     nn = 0
     final_report = None
-    in_tok = cache_tok = out_tok = turns_used = 0
+    in_tok = cache_tok = out_tok = turns_used = nav_now = 0
 
     try:
         ready = False
@@ -193,11 +198,13 @@ def run_gh_models_agent(env=None):
 
             desc_lines = "\n".join(screen.lines(st, f"{tag}.png")[:45])
             b64 = base64.b64encode(png.read_bytes()).decode("ascii")
-            last_turn_note = "\nThis is the final step: set \"done\": true and output your full issues report now." if turn == max_turns - 1 else ""
+            nav_now = int(st.get("nav_steps") or 0)
+            final_now = turn == max_turns - 1 or nav_now >= nav_budget
+            last_turn_note = "\nThis is the final step: set \"done\": true and output your full issues report now (with flows)." if final_now else ""
             user_msg = {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": f"Step {nn}/{max_turns} screenshot {tag}.png:\n{desc_lines}{last_turn_note}"},
+                    {"type": "text", "text": f"Step {nn} (nav steps {nav_now}/{nav_budget}) screenshot {tag}.png:\n{desc_lines}{last_turn_note}"},
                     {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
                 ],
             }
@@ -228,7 +235,7 @@ def run_gh_models_agent(env=None):
             )
             history.append({"role": "assistant", "content": json.dumps(reply, ensure_ascii=False)})
 
-            if reply.get("done") or turn == max_turns - 1:
+            if reply.get("done") or final_now:
                 final_report = reply
                 break
 
@@ -277,6 +284,11 @@ def run_gh_models_agent(env=None):
             }
         )
 
+    flows = []
+    for fl in rep.get("flows") if isinstance(rep.get("flows"), list) else []:
+        if isinstance(fl, dict) and fl.get("name"):
+            flows.append({"name": str(fl["name"])[:80], "start": str(fl.get("start") or ""), "reached": str(fl.get("reached") or ""),
+                          "completed": bool(fl.get("completed")), "blocker": str(fl.get("blocker") or "")})
     score = int(rep.get("score") if isinstance(rep.get("score"), (int, float)) else 8)
     findings = {
         "score": max(1, min(10, score)),
@@ -284,6 +296,8 @@ def run_gh_models_agent(env=None):
         "device": dev_name,
         "model": model,
         "summary": str(rep.get("summary") or ""),
+        "actions": nav_now,
+        "flows": flows,
         "issues": clean_issues,
     }
     (out_dir / "findings.json").write_text(json.dumps(findings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -295,6 +309,12 @@ def run_gh_models_agent(env=None):
         f"- **Engine**: GitHub Models Vision (`{model}`)",
         "",
         str(rep.get("summary") or ""),
+        "",
+        "## 流程覆蓋表",
+        "",
+        "| 流程名稱 | 起點 | 終點 | 是否完成 | 阻擋點 |",
+        "|---|---|---|---|---|",
+        *[f"| {f['name']} | {f['start']} | {f['reached']} | {'是' if f['completed'] else '否'} | {f['blocker']} |" for f in flows],
         "",
         "## Issues",
         "",

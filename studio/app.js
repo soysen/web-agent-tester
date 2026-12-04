@@ -1181,9 +1181,21 @@ function renderVerticalStream(run) {
         ? h("div", { class: "stream-summary-bar" }, h("strong", {}, "重點摘要："), summaryText)
         : null;
 
+      const flowList = c.findings && Array.isArray(c.findings.flows) ? c.findings.flows.filter((f) => f && f.name) : [];
+      const flowBar = flowList.length
+        ? h(
+            "div",
+            { class: "stream-summary-bar" },
+            h("strong", {}, `流程覆蓋（${flowList.filter((f) => f.completed === true).length}/${flowList.length} 完成，導覽 ${c.findings.actions ?? "?"} 步）：`),
+            ...flowList.map((f) =>
+              h("div", {}, `${f.completed === true ? "✅" : "⚠️"} ${f.name}：${f.start || ""} → ${f.reached || ""}${f.blocker ? `（阻擋：${f.blocker}）` : ""}`)
+            )
+          )
+        : null;
       const findingsContent = h(
         "div",
         { class: "stream-findings" },
+        flowBar,
         issues.length
           ? h(
               "div",

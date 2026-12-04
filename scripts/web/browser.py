@@ -259,6 +259,10 @@ class WebTrace:
                 )
 
 
+DIALOG_JS = """() => [...document.querySelectorAll('dialog[open],[role=dialog],[aria-modal=true],.modal.show,.modal.open')]
+  .some(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')"""
+
+
 def parse_viewport(raw):
     """Parses '1440x900' into {'width': 1440, 'height': 900}, or None."""
     m = re.match(r"^\s*(\d{3,5})\s*x\s*(\d{3,5})\s*$", str(raw or ""), re.I)
@@ -283,6 +287,10 @@ class Browser:
         self.start_url = env["WEB_URL"]
         self.doc_status = {}
         self.tracer = WebTrace(env)
+        self.nav_budget = int(env.get("WEB_MAX_NAV") or 0)
+        self.scroll_limit = int(env.get("WEB_MAX_SCROLL") or 2)
+        self.nav_steps, self.scrolls, self.nav_log, self.last_key = 0, {}, [], None
+        self.counted_last = False
         lat, _, lon = env.get("GEO", "48.8566,2.3522").partition(",")
         opts = dict(
             device,
@@ -446,6 +454,7 @@ class Browser:
             return {"error": "screen needs the path of a .png file"}
         self.settle()
         self.pump(300)
+        self.late_nav()
         p = self.page
         state = p.evaluate(ELEMENTS_JS)
         doc_w = p.evaluate(
@@ -464,6 +473,10 @@ class Browser:
             login_required=self.login_wall(self.doc_status.get(p.url)),
             auth=self.auth_status,
             events=self.events_out(),
+            nav_steps=self.nav_steps,
+            nav_budget=self.nav_budget,
+            scrolls_on_page=self.scrolls.get(self.page_key(), 0),
+            scroll_limit=self.scroll_limit,
         )
         self.tracer.on_screen(a[0], state)
         return state
@@ -600,16 +613,69 @@ class Browser:
             p.keyboard.press("Backspace")
         return {"ok": True, "focused": True}
 
+    def page_key(self):
+        return self.page.url.split("#")[0]
+
+    def dialog_open(self):
+        with contextlib.suppress(Exception):
+            return bool(self.page.evaluate(DIALOG_JS))
+        return False
+
+    def late_nav(self):
+        """A page that changes its address after the action returned (a form that is sent, a router) is one step too."""
+        key = self.page_key()
+        if self.last_key is not None and key != self.last_key:
+            if self.counted_last and self.nav_log:  # a redirect after a counted step is part of that step
+                self.nav_log[-1]["to"] = key
+                self.save_nav()
+                self.last_key = key
+                return
+            self.nav_steps += 1
+            self.nav_log.append({"n": self.nav_steps, "cmd": "late", "from": self.last_key, "to": key, "modal": False})
+            self.save_nav()
+        self.last_key = key
+
+    def save_nav(self):
+        if self.tracer.trace_dir:
+            with contextlib.suppress(OSError):
+                self.tracer.trace_dir.mkdir(parents=True, exist_ok=True)
+                (self.tracer.trace_dir / "nav.json").write_text(
+                    json.dumps({"nav_steps": self.nav_steps, "nav_budget": self.nav_budget, "steps": self.nav_log},
+                               indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
     def do(self, cmd, args):
         method = getattr(self, "cmd_" + cmd.replace("-", "_"), None)
         if method is None:
             return {"error": f"unknown command: {cmd}"}
         self.close_empty_tabs()
         norm = cmd.replace("-", "_")
+        vertical = norm == "scroll" or (
+            norm == "swipe" and len(args) >= 4 and abs(float(args[3]) - float(args[1])) > abs(float(args[2]) - float(args[0])))
+        if vertical:  # a page may be scrolled only so often: the flows matter, not the length of the page
+            key = self.page_key()
+            if self.scrolls.get(key, 0) >= self.scroll_limit:
+                return {"error": f"scroll limit reached ({self.scroll_limit} per page): use the element list of the last "
+                        "screen.py output, and go on with the next flow"}
+            self.scrolls[key] = self.scrolls.get(key, 0) + 1
+        self.late_nav()
+        self.counted_last = False
+        before = (self.page_key(), self.dialog_open())
         out = method(args)
         if out is None:
             self.settle()
             out = {"ok": True}
+        if norm in ("tap", "choose", "enter", "back", "reload", "url") and not (isinstance(out, dict) and out.get("error")):
+            after = (self.page_key(), self.dialog_open())
+            if after[0] != before[0] or (after[1] and not before[1]):
+                self.nav_steps += 1
+                self.nav_log.append({"n": self.nav_steps, "cmd": norm, "from": before[0], "to": after[0],
+                                     "modal": bool(after[1] and not before[1])})
+                self.save_nav()
+                self.counted_last = True
+                self.scrolls.pop(after[0], None)  # arriving at a page again is a new visit
+        self.last_key = self.page_key()
+        if norm not in ("ping", "screen"):
+            out = dict(out, nav_steps=self.nav_steps, nav_budget=self.nav_budget)
         if norm not in ("ping", "screen"):
             self.tracer.on_action(norm, args, out)
         self.close_empty_tabs()
@@ -684,5 +750,9 @@ if __name__ == "__main__":
             raise SystemExit(out["error"])
         if out.get("note") or out.get("chosen"):
             print(out.get("note") or f"chosen: {out['chosen']}")
+        if "nav_steps" in out:
+            budget = out.get("nav_budget") or 0
+            print(f"nav steps: {out['nav_steps']}" + (f"/{budget}" if budget else "")
+                  + (" - budget used up: finish the flow you are on, then write the report" if budget and out["nav_steps"] >= budget else ""))
     else:
         raise SystemExit(__doc__)

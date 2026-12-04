@@ -964,7 +964,7 @@ class StudioManager:
                 "LOCALE": d["locale"], "GEO": d["geo"], "REDUCE_MOTION": "true" if d["reduce_motion"] else "false",
                 "INCREASE_CONTRAST": "true" if d["increase_contrast"] else "false", "COLOR_FILTER": d["color_filter"],
                 "BLOCK_HOSTS": "", "WEB_IGNORE_HTTPS_ERRORS": "true", "WEB_HEADED": "true" if meta.get("headed") else "false",
-                "WEB_MAX_NAV": str(meta["max_nav"]), "WEB_TRACE_DIR": trace, "RUNNER_TEMP": f"{run_dir}/tmp-{pid}",
+                "WEB_MAX_NAV": str(meta["max_nav"]), "WEB_MAX_SCROLL": "2", "WEB_TRACE_DIR": trace, "RUNNER_TEMP": f"{run_dir}/tmp-{pid}",
             }
             if storage:
                 env["WEB_STORAGE_STATE"] = storage
@@ -999,11 +999,18 @@ class StudioManager:
 - 受測網址：{meta['url']}
 - 測試計畫：{meta['plan_name']}{goal_line}
 - 裝置：{', '.join(meta['personas'])}（每個裝置各自獨立測一輪）
-- 每個裝置最多約 {meta['max_nav']} 個主要導覽步驟（每步都先截圖再行動）
+- 步數預算：每個裝置最多 {meta['max_nav']} 個「導覽步」（換頁/URL 改變、開 modal、送出表單）；捲動、展開 FAQ/accordion、截圖、hover 不計，但每頁最多捲動 2 次（瀏覽器會拒絕更多；每個動作後的輸出會顯示 `nav steps: n/{meta['max_nav']}`）
 - Run ID：`{meta['run_id']}`，儀表板會自動偵測 `{run_rel}/` 下出現的結果。
 
 ## 先讀
 `{ROOT}/{brief}`（任務說明、規則、報告格式；它裡面的 `results/<persona>/` 一律改為下方各裝置的「結果資料夾」）與 `personas.json` 裡對應的 persona。
+
+## 測試方式：走流程，不要捲動看頁面
+1. 第一張截圖後，用 `screen.py` 的元素清單列出所有主要入口（CTA、連結、導覽），排成有優先順序的「流程清單」（情境，例如「新用戶預約」「查看預約紀錄」「查設定教學」）。
+2. 依序逐條流程走到終點、登入牆或錯誤頁，才換下一條；每條流程都要記錄「到達哪一步」與是否完成、阻擋點。
+3. 長頁面不要逐段捲完：用元素清單與 overflow / a11y 警告抽查；首屏、主要 CTA、返回後狀態保留各檢查一次。
+4. 點擊座標一律取自「最近一次」screen.py 輸出。點完若 URL/畫面沒變：先重新截圖確認，再用正確座標重試一次；確認不是自己的失誤才可記為問題。
+5. 嚴格規則：每個動作後必須先看截圖才能做下一步，禁止連續捲動後才檢視。
 
 ## 操作瀏覽器（每個裝置各做一輪，做完再換下一個）
 1. 在 shell 貼上該裝置的區塊以啟動瀏覽器（同一個 shell 工作階段內保留環境變數；若每次指令都是新 shell，請在每次指令前重新 export）。
@@ -1021,10 +1028,10 @@ class StudioManager:
 
 ## 每個裝置必須產出（寫在結果資料夾內）
 - `01.png`、`02.png`…（screen.py 產生）與 `trace.json`（browser.py stop 產生）
-- `report.md`：5 行摘要、依嚴重度排序的問題（截圖編號、重現步驟、實際/預期、severity）、裝置專屬版面問題、此 persona 的評分/10。
+- `report.md`：5 行摘要、「流程覆蓋表」（`| 流程名稱 | 起點 | 終點 | 是否完成 | 阻擋點 |`，沒走到的流程也要列並說明原因）、依嚴重度排序的問題（截圖編號、重現步驟、實際/預期、severity）、裝置專屬版面問題、此 persona 的評分/10。
 - `findings.json`（最後寫，儀表板以它判定該裝置完成）：
-  `{{"score": 7, "goal_reached": "yes", "actions": 12, "form_factor": "mobile", "device": "裝置名稱", "summary": "一句話結論", "login_blocked": [], "issues": [{{"title": "...", "severity": "major", "screen": "05", "screens": ["05","06"], "root_cause": "", "fix": "", "detail": ""}}]}}`
-  severity 只能是 blocker / major / minor / cosmetic。
+  `{{"score": 7, "goal_reached": "yes", "actions": 8, "flows": [{{"name": "新用戶預約", "start": "首頁", "reached": "預約成功頁", "completed": true, "blocker": ""}}], "form_factor": "mobile", "device": "裝置名稱", "summary": "一句話結論", "login_blocked": [], "issues": [{{"title": "...", "severity": "major", "screen": "05", "screens": ["05","06"], "root_cause": "", "fix": "", "detail": ""}}]}}`
+  severity 只能是 blocker / major / minor / cosmetic。`actions` 只填導覽步數（動作輸出的 `nav steps` 計數，也寫在結果資料夾的 `nav.json`）；`flows` 每條流程一筆（name、start、reached、completed、blocker）。
 
 ## 全部裝置完成後的最後一步
 ```bash

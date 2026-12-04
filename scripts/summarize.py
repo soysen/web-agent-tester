@@ -130,6 +130,28 @@ def load_walkthrough(run_dir):
     return rows
 
 
+def load_flows(run_dir):
+    """Flow coverage of each persona: findings.json `flows` (old files have none and are skipped)."""
+    rows = []
+    for persona, data in per_persona(run_dir):
+        for f in data.get("flows") if isinstance(data.get("flows"), list) else []:
+            if isinstance(f, dict) and text(f.get("name")):
+                rows.append({"persona": persona, "name": text(f.get("name")), "start": text(f.get("start")),
+                             "reached": text(f.get("reached")), "completed": f.get("completed") is True,
+                             "blocker": text(f.get("blocker")), "actions": number(data.get("actions"))})
+    return rows
+
+
+def render_flows(rows):
+    done = sum(r["completed"] for r in rows)
+    lines = ["## Flow coverage", "", f"{done} of {len(rows)} flows completed.", "",
+             "| Persona | Flow | Start | Reached | Completed | Blocker |", "|---|---|---|---|---|---|"]
+    for r in sorted(rows, key=lambda x: (x["persona"], x["name"])):
+        lines.append(f"| {r['persona']} | {cell(r['name'])} | {cell(r['start'])} | {cell(r['reached'])} "
+                     f"| {'yes' if r['completed'] else 'no'} | {cell(r['blocker'])} |")
+    return lines + [""]
+
+
 def personas_by_id():
     try:
         data = json.loads((Path(__file__).resolve().parent.parent / "personas.json").read_text(encoding="utf-8"))
@@ -255,7 +277,7 @@ def cell(s):
     return str(s).replace("|", "\\|").replace("\n", " ")
 
 
-def render(findings, scores, groups, by_claude, repro=None, walk=None):
+def render(findings, scores, groups, by_claude, repro=None, walk=None, flows=None):
     by_id = {f["id"]: f for f in findings}
     rows = []
     for g in groups:
@@ -271,7 +293,9 @@ def render(findings, scores, groups, by_claude, repro=None, walk=None):
         lines += render_reproduction(*repro)
     if walk:
         lines += render_walkthrough(walk)
-    if reproduced or walk:
+    if flows:
+        lines += render_flows(flows)
+    if reproduced or walk or flows:
         lines += ["## Everything else the agents reported" if reproduced else "## Issues", ""]
         if not findings:
             return "\n".join(lines + ["Nothing else." if reproduced else "No issues reported."]) + "\n"
@@ -320,7 +344,7 @@ def main():
     findings, scores = load(sys.argv[1])
     groups = group_with_claude(findings)
     print(render(findings, scores, groups or group_by_title(findings), groups is not None,
-                 load_reproduction(sys.argv[1]), load_walkthrough(sys.argv[1])), end="")
+                 load_reproduction(sys.argv[1]), load_walkthrough(sys.argv[1]), load_flows(sys.argv[1])), end="")
 
 
 if __name__ == "__main__":
