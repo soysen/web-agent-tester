@@ -1,0 +1,11 @@
+{
+  "name": "web-agent-tester",
+  "private": true,
+  "description": "Task scripts for WebAgentTester (no dependencies).",
+  "scripts": {
+    "studio": ".venv/bin/python scripts/studio.py",
+    "app:build": "scripts/build_app.sh",
+    "app:open": "open dist/WebAgentTester.app",
+    "app:install": "scripts/build_app.sh && rm -rf /Applications/WebAgentTester.app && cp -R dist/WebAgentTester.app /Applications/"
+  }
+}

@@ -1,0 +1,23 @@
+# Never commit the private key that decrypts results
+*_private.pem
+*.key
+/runs/
+/.venv/
+/dist/
+node_modules/
+demo-app/android/
+demo-app/ios/
+demo-app/.expo/
+.DS_Store
+__pycache__/
+/runs/
+/dist/
+.venv/
+.gitnexus/
+.env
+.env.*
+*auth*.json
+*storage*state*.json
+*.pem
+!results_public.pem
+/.github/workflows/

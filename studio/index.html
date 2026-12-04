@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Web Testing Studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon" id="brand-icon" aria-hidden="true"></span>
+        <span class="brand-title">Web Testing Studio</span>
+        <span class="header-sep" aria-hidden="true"></span>
+        <div class="env-badges" id="doctor-bar" aria-live="polite">
+          <span class="sh-badge outline" id="doc-pw">檢查環境中</span>
+          <span class="sh-badge outline" id="doc-agy" hidden></span>
+          <span class="sh-badge outline" id="doc-gh" hidden></span>
+          <button type="button" class="sh-btn primary sm" id="btn-install-pw" hidden>安裝瀏覽器引擎</button>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="history-picker" title="快捷鍵：按 / 聚焦網址列 · 滑鼠移至裝置卡片按 [ 或 ] 切換步驟截圖">
+          <label for="history-select" class="header-label">歷史紀錄</label>
+          <select id="history-select" class="sh-select sm" aria-label="切換歷史測試紀錄">
+            <option value="">尚無測試紀錄</option>
+          </select>
+        </div>
+        <button type="button" class="sh-btn ghost icon-btn" id="theme-toggle" title="切換深淺色主題" aria-label="切換深淺色主題"></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Unified Command Composer: 滿版頂部操作列 -->
+    <section class="sh-card composer-card" aria-label="啟動雙端測試">
+      <form id="launch-form" novalidate>
+        <div class="composer-bar">
+          <div class="url-field-wrap">
+            <span class="input-icon" id="icon-globe" aria-hidden="true"></span>
+            <label for="target-url" class="sr-only">受測目標網址</label>
+            <input
+              type="url"
+              id="target-url"
+              name="url"
+              class="sh-input with-icon"
+              required
+              placeholder="輸入測試網址（按 / 快速聚焦），例如 https://example.com 或 http://localhost:3000"
+              autocomplete="url"
+              aria-describedby="url-hint"
+              aria-invalid="false"
+              data-error="url-error"
+            >
+          </div>
+
+          <div class="composer-selects">
+            <label for="mode-select" class="sr-only">執行引擎</label>
+            <select id="mode-select" class="sh-select" aria-label="執行引擎">
+              <option value="robot" selected>極速巡檢（0 Token · 預設）</option>
+              <option value="desktop_ai">Desktop AI（複製提示詞）</option>
+              <option value="antigravity">Antigravity 桌面端（免金鑰）</option>
+              <option value="gh_models">GitHub 視覺代理（免金鑰）</option>
+              <option value="copilot">GitHub Copilot CLI</option>
+              <option value="agent">Claude / 相容 API</option>
+            </select>
+
+            <label for="depth-select" class="sr-only">探索深度與步數</label>
+            <select id="depth-select" class="sh-select" aria-label="探索深度與步數">
+              <option value="5">精簡巡檢（5 步 · 省 Token）</option>
+              <option value="8" selected>標準探索（8 步 · 平衡）</option>
+              <option value="14">深度測試（14 步 · 完整）</option>
+            </select>
+
+            <button type="button" class="sh-btn outline" id="btn-toggle-config" aria-expanded="false" aria-controls="config-drawer">
+              <span id="icon-sliders" class="btn-svg" aria-hidden="true"></span>
+              <span id="config-summary-text">2 手機 · 2 桌機</span>
+              <span id="icon-chevron" class="btn-svg muted" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="composer-actions">
+            <span class="token-est" id="token-estimate" title="依據所選引擎、步數與裝置數計算之淨消耗預估">預估 0 tokens</span>
+            <button type="submit" class="sh-btn primary" id="btn-launch">
+              <span id="icon-play" class="btn-svg" aria-hidden="true"></span>
+              <span>開始測試</span>
+            </button>
+            <button type="button" class="sh-btn destructive" id="btn-stop" hidden>
+              <span id="icon-stop" class="btn-svg" aria-hidden="true"></span>
+              <span>停止</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="composer-subbar">
+          <span id="url-hint" class="sub-hint">快速帶入：</span>
+          <button type="button" class="quick-link" data-fill-url="http://localhost:3000">localhost:3000</button>
+          <button type="button" class="quick-link" data-fill-url="self">本機測試台</button>
+          <button type="button" class="quick-link" data-fill-url="https://example.com">example.com</button>
+          <span id="form-feedback" class="feedback-inline" role="status" aria-live="polite"></span>
+        </div>
+
+        <div id="url-error" class="error-msg">請輸入包含 http:// 或 https:// 的完整網址。</div>
+        <div id="persona-error" class="error-msg" hidden>請至少勾選一台手機或桌機裝置。</div>
+
+        <!-- Progressive Disclosure Drawer: 需要微調方案或裝置時才展開 -->
+        <div id="config-drawer" class="config-drawer" hidden>
+          <div class="drawer-grid">
+            <div class="drawer-col">
+              <div class="drawer-head">
+                <h3>測試方案與目標</h3>
+              </div>
+              <label for="plan-select" class="field-label">預設方案</label>
+              <select id="plan-select" class="sh-select full"></select>
+              <p id="plan-desc" class="muted-note"></p>
+
+              <div id="custom-goal-wrap" hidden>
+                <label for="custom-goal" class="field-label">自訂驗證流程說明</label>
+                <textarea id="custom-goal" class="sh-textarea" rows="2" placeholder="例如：點擊預約按鈕，選擇場館與日期，確認表單驗證與送出按鈕在手機與桌機皆未被遮擋。"></textarea>
+              </div>
+
+              <div class="inline-options">
+                <label class="field-inline" for="concurrency-select">並行裝置數
+                  <select id="concurrency-select" class="sh-select sm">
+                    <option value="1">1 台</option>
+                    <option value="2" selected>2 台</option>
+                    <option value="3">3 台</option>
+                    <option value="4">4 台</option>
+                  </select>
+                </label>
+                <label class="sh-check" for="headed-check">
+                  <input type="checkbox" id="headed-check">
+                  <span>彈出實體瀏覽器視窗觀看實況</span>
+                </label>
+              </div>
+
+              <div id="api-extra-wrap" class="api-extra" hidden>
+                <div class="api-extra-grid">
+                  <div>
+                    <label for="model-input" class="field-label">模型代號</label>
+                    <input type="text" id="model-input" class="sh-input sm" value="flash">
+                  </div>
+                  <div id="custom-api-fields" hidden>
+                    <label for="base-url-input" class="field-label">API Base URL（選填）</label>
+                    <input type="url" id="base-url-input" class="sh-input sm" placeholder="https://openrouter.ai/api">
+                    <label for="api-key-input" class="field-label" style="margin-top:6px">API Key（選填，僅存記憶體）</label>
+                    <input type="password" id="api-key-input" class="sh-input sm" autocomplete="off" placeholder="sk-...">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="drawer-col">
+              <div class="drawer-head">
+                <h3>手機端瀏覽器 (Mobile)</h3>
+                <div class="mini-actions">
+                  <button type="button" class="text-btn" id="btn-sel-recommended">套用推薦組合</button>
+                  <button type="button" class="text-btn" id="btn-sel-all">全選</button>
+                </div>
+              </div>
+              <div id="personas-mobile" class="persona-grid"></div>
+            </div>
+
+            <div class="drawer-col">
+              <div class="drawer-head">
+                <h3>桌機與筆電斷點 (Desktop)</h3>
+              </div>
+              <div id="personas-desktop" class="persona-grid"></div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <div id="setup-log-box" class="sh-card setup-card" hidden>
+      <div class="card-row-between">
+        <strong id="setup-log-title">正在安裝 Playwright 瀏覽器引擎…</strong>
+        <button type="button" class="sh-btn ghost sm" id="btn-close-setup-log">收合</button>
+      </div>
+      <pre id="setup-log-pre" class="mono-pre"></pre>
+    </div>
+
+    <!-- Empty State -->
+    <section id="empty-stage" class="sh-card empty-stage">
+      <div class="empty-icon" id="icon-empty" aria-hidden="true"></div>
+      <h2>輸入網址即可一鍵啟動 Mobile 與 Desktop 雙端測試</h2>
+      <p>測試完成後，上方先看結論與關鍵指標，再切換「重點問題」或「裝置畫面」，並可一鍵下載 HTML / PDF 報告。</p>
+    </section>
+
+    <!-- Run view: 結論 (always on top) → 分頁（重點問題 / 裝置畫面） -->
+    <div id="run-workspace" class="run-view" hidden>
+      <section class="sh-card" id="agent-prompt-panel" aria-label="Desktop AI 提示詞" hidden style="padding:16px;display:grid;gap:10px">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <strong id="agent-phase" style="flex:1;min-width:200px"></strong>
+          <button type="button" class="sh-btn" id="btn-regen-prompt">重新產生提示詞</button>
+          <button type="button" class="sh-btn primary" id="btn-copy-prompt">複製提示詞</button>
+        </div>
+        <p class="muted-note" style="margin:0">把提示詞貼到你的 Desktop AI（需能在此 repo 執行 shell 指令）。結果出現後，此頁會自動更新進度。</p>
+        <textarea id="agent-prompt-text" readonly rows="8" style="width:100%;font:12px ui-monospace,monospace"></textarea>
+      </section>
+      <section class="sh-card verdict-card" id="verdict-card" aria-label="測試結論與報告">
+        <div class="verdict-top">
+          <div class="verdict-headline">
+            <span id="verdict-badge" class="verdict-badge" data-tone="idle">—</span>
+            <div class="verdict-text">
+              <h2 id="verdict-title">測試結論</h2>
+              <p id="verdict-sub" class="verdict-sub url-truncate"></p>
+            </div>
+          </div>
+          <div class="verdict-actions">
+            <details class="menu" id="report-menu">
+              <summary class="sh-btn primary" aria-haspopup="menu">
+                <span id="icon-download" class="btn-svg" aria-hidden="true"></span>
+                <span>下載報告</span>
+                <span id="icon-chevron-report" class="btn-svg" aria-hidden="true"></span>
+              </summary>
+              <div class="menu-panel" role="menu">
+                <button type="button" class="menu-item" role="menuitem" id="btn-dl-html">
+                  <strong>HTML 報告</strong><small>單一檔案，可離線開啟、寄送</small>
+                </button>
+                <button type="button" class="menu-item" role="menuitem" id="btn-dl-pdf">
+                  <strong>PDF 報告</strong><small>開啟列印視窗，選「另存為 PDF」</small>
+                </button>
+                <button type="button" class="menu-item" role="menuitem" id="btn-copy-summary">
+                  <strong>複製 Markdown</strong><small>貼到 Issue / PR / 聊天工具</small>
+                </button>
+              </div>
+            </details>
+            <button type="button" class="sh-btn outline" id="btn-rerun-cfg" hidden title="將此次網址、裝置與方案帶回上方控制列">
+              <span id="icon-rerun" class="btn-svg" aria-hidden="true"></span>
+              <span>重新測試</span>
+            </button>
+            <span class="copy-tip" role="status"></span>
+          </div>
+        </div>
+
+        <div class="kpi-row" id="kpi-row" aria-label="關鍵指標"></div>
+
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="metric-progress-bar" style="width: 0%"></div>
+        </div>
+        <p class="verdict-foot tabular" id="verdict-foot"></p>
+      </section>
+
+      <div class="tabs" role="tablist" aria-label="檢視內容">
+        <button type="button" role="tab" class="tab-btn" id="tab-issues" data-tab="issues" aria-selected="true" aria-controls="tabpanel-issues">
+          重點問題 <span class="tab-count tabular" id="tab-issues-count">0</span>
+        </button>
+        <button type="button" role="tab" class="tab-btn" id="tab-devices" data-tab="devices" aria-selected="false" aria-controls="tabpanel-devices">
+          裝置畫面 <span class="tab-count tabular" id="tab-devices-count">0</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: 重點問題 -->
+      <section id="tabpanel-issues" class="tabpanel" role="tabpanel" aria-labelledby="tab-issues">
+        <div class="sh-card digest-card">
+          <div class="digest-toolbar">
+            <div class="search-field-wrap">
+              <span class="input-icon" id="icon-search" aria-hidden="true"></span>
+              <label for="digest-search" class="sr-only">搜尋問題關鍵字</label>
+              <input type="search" id="digest-search" class="sh-input sm with-icon" placeholder="搜尋問題、畫面或修正關鍵字…">
+            </div>
+            <label class="sr-only" for="digest-filter">問題範圍</label>
+            <select id="digest-filter" class="sh-select sm" aria-label="問題範圍">
+              <option value="all">全部範圍</option>
+              <option value="both">雙端共通</option>
+              <option value="mobile_only">僅手機</option>
+              <option value="desktop_only">僅桌機</option>
+            </select>
+            <label class="sr-only" for="severity-filter">嚴重度</label>
+            <select id="severity-filter" class="sh-select sm" aria-label="嚴重度">
+              <option value="all">全部嚴重度</option>
+              <option value="blocker">僅阻斷</option>
+              <option value="major">重大以上</option>
+            </select>
+            <span id="digest-count-badge" class="sh-badge tabular">0 項</span>
+          </div>
+          <div id="digest-list" class="digest-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 裝置畫面 -->
+      <section id="tabpanel-devices" class="tabpanel" role="tabpanel" aria-labelledby="tab-devices" hidden>
+        <section id="sbs-panel" class="sh-card sbs-panel" hidden aria-label="雙端畫面並排比對">
+          <div class="panel-header">
+            <div>
+              <h3>Mobile vs Desktop 畫面並排對照</h3>
+              <p class="muted-note">拖曳滑桿或點擊步驟同步比對手機與桌機排版差異</p>
+            </div>
+            <button type="button" class="sh-btn ghost sm" id="btn-close-sbs">關閉</button>
+          </div>
+          <div id="sbs-body"></div>
+        </section>
+
+        <div class="sh-card stream-toolbar">
+          <div class="stream-title">
+            <span class="muted-note" id="stream-subtitle"></span>
+          </div>
+          <div class="stream-toolbar-actions">
+            <div class="segmented" role="group" aria-label="裝置類型篩選" id="device-filter">
+              <button type="button" class="seg-btn active" data-ff="all">全部</button>
+              <button type="button" class="seg-btn" data-ff="mobile">手機</button>
+              <button type="button" class="seg-btn" data-ff="desktop">桌機</button>
+            </div>
+            <details class="menu menu-right">
+              <summary class="sh-btn outline sm" aria-haspopup="menu">
+                <span id="icon-sliders-view" class="btn-svg" aria-hidden="true"></span>
+                <span>檢視選項</span>
+              </summary>
+              <div class="menu-panel" role="menu">
+                <button type="button" class="menu-item" role="menuitem" id="btn-toggle-hotspots" aria-pressed="true">
+                  <strong>操作熱區：<span id="hotspot-state">開</span></strong><small>在截圖上標示代理點擊 / 滑動位置</small>
+                </button>
+                <button type="button" class="menu-item" role="menuitem" id="btn-expand-all-drawers" data-open="false">
+                  <strong id="expand-all-label">全部展開診斷</strong><small>展開或收合每台裝置的問題明細</small>
+                </button>
+                <button type="button" class="menu-item" role="menuitem" id="btn-toggle-sbs">
+                  <strong>雙端並排比對</strong><small>手機與桌機同步對照</small>
+                </button>
+                <button type="button" class="menu-item" role="menuitem" id="btn-open-map">
+                  <strong>操作路徑地圖</strong><small>檢視代理探索的頁面路徑</small>
+                </button>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <nav class="device-jump-card" aria-label="裝置快速跳轉">
+          <div id="device-nav-rail" class="device-nav-rail"></div>
+        </nav>
+
+        <section id="live-stream" class="live-stream" aria-label="各裝置畫面與診斷"></section>
+      </section>
+    </div>
+  </main>
+
+  <!-- Full-Screen Screenshot & Map Modal Dialog (支援鍵盤 ← → 快速翻頁) -->
+  <dialog id="inspector-dialog" closedby="any" aria-labelledby="dialog-title">
+    <div class="dialog-shell">
+      <header class="dialog-header">
+        <div>
+          <h2 id="dialog-title">畫面檢視</h2>
+          <p id="dialog-sub" class="muted-note"></p>
+        </div>
+        <div class="mini-actions">
+          <div id="dialog-step-controls" class="mini-actions" hidden>
+            <button type="button" id="dialog-prev" class="sh-btn outline sm" aria-label="上一張截圖">上一張 (←)</button>
+            <span id="dialog-step-counter" class="sh-badge tabular"></span>
+            <button type="button" id="dialog-next" class="sh-btn outline sm" aria-label="下一張截圖">下一張 (→)</button>
+          </div>
+          <a id="dialog-ext-link" class="sh-btn outline sm" href="#" target="_blank" rel="noopener" hidden>新分頁開啟</a>
+          <button type="button" id="dialog-close" class="sh-btn ghost sm">關閉 (Esc)</button>
+        </div>
+      </header>
+      <div id="dialog-body" class="dialog-body"></div>
+    </div>
+  </dialog>
+
+  <div id="sr-announcer" class="sr-only" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
