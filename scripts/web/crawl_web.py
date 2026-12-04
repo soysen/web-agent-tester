@@ -229,6 +229,7 @@ def run_crawl(env=None):
                 os.environ["RUNNER_TEMP"] = old_temp
 
     nn = 0
+    last_nav_steps = None
     issues = []
     seen_keys = set()
     visited_labels = set()
@@ -280,6 +281,8 @@ def run_crawl(env=None):
                     else:
                         os.environ["COLOR_FILTER"] = old_cf
         if not st.get("error"):
+            if isinstance(st.get("nav_steps"), (int, float)):
+                last_nav_steps = int(st["nav_steps"])
             visited_screens.append((tag, screen_name(st, f"Screen {tag}"), st.get("url", ""), int(st.get("w") or 0), int(st.get("h") or 0)))
             audit_screen(st, tag, seen_keys, issues)
             note_login(tag, st)
@@ -433,6 +436,16 @@ def run_crawl(env=None):
         if srv.poll() is None:
             srv.kill()
 
+    nav_steps = None
+    nav_file = out_dir / "nav.json"
+    if nav_file.is_file():
+        with contextlib.suppress(OSError, ValueError):
+            nav_data = json.loads(nav_file.read_text(encoding="utf-8"))
+            if isinstance(nav_data, dict) and isinstance(nav_data.get("nav_steps"), (int, float)):
+                nav_steps = int(nav_data["nav_steps"])
+    if nav_steps is None:
+        nav_steps = last_nav_steps if last_nav_steps is not None else nn
+
     order = {"blocker": 0, "major": 1, "minor": 2, "cosmetic": 3}
     issues.sort(key=lambda item: order.get(item.get("severity", "minor"), 2))
     penalty = sum(3 if i["severity"] == "blocker" else (2 if i["severity"] == "major" else 1) for i in issues)
@@ -445,7 +458,7 @@ def run_crawl(env=None):
     findings = {
         "score": score,
         "goal_reached": "yes" if visited_screens else "no",
-        "actions": nn,
+        "actions": nav_steps,
         "form_factor": ff,
         "device": dev_label,
         "summary": (

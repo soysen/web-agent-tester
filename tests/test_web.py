@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 import urllib.error
 import urllib.request
@@ -367,6 +368,27 @@ class RealBrowser(unittest.TestCase):
             for p in json.loads((ROOT / "personas.json").read_text(encoding="utf-8")):
                 if p["platform"] == "web":
                     self.assertIn(p["device"]["emulate"], pw.devices, p["id"])
+
+
+class PageKeyTests(unittest.TestCase):
+    def test_page_key_distinguishes_spa_hash_routes_and_ignores_anchors(self):
+        fake = types.SimpleNamespace(page=types.SimpleNamespace(url="http://localhost:3000/#/step1"))
+        k1 = browser.Browser.page_key(fake)
+        fake.page.url = "http://localhost:3000/#/step2"
+        k2 = browser.Browser.page_key(fake)
+        self.assertNotEqual(k1, k2)
+        self.assertEqual(k1, "http://localhost:3000/#/step1")
+        self.assertEqual(k2, "http://localhost:3000/#/step2")
+
+        fake.page.url = "http://localhost:3000/#!/cart"
+        self.assertEqual(browser.Browser.page_key(fake), "http://localhost:3000/#!/cart")
+
+        fake.page.url = "http://localhost:3000/docs#top"
+        k_anchor_1 = browser.Browser.page_key(fake)
+        fake.page.url = "http://localhost:3000/docs#faq"
+        k_anchor_2 = browser.Browser.page_key(fake)
+        self.assertEqual(k_anchor_1, "http://localhost:3000/docs")
+        self.assertEqual(k_anchor_1, k_anchor_2)
 
 
 if __name__ == "__main__":

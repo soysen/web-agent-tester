@@ -614,7 +614,10 @@ class Browser:
         return {"ok": True, "focused": True}
 
     def page_key(self):
-        return self.page.url.split("#")[0]
+        base, sep, frag = self.page.url.partition("#")
+        if sep and frag.startswith(("/", "!")):
+            return f"{base}#{frag}"
+        return base
 
     def dialog_open(self):
         with contextlib.suppress(Exception):

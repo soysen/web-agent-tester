@@ -44,6 +44,8 @@ static NSString *findProjectDir(void) {
 @property (strong) NSTask *server;
 @property (strong) NSTimer *poll;
 @property (assign) int tries;
+@property (assign) BOOL shuttingDown;
+@property (assign) BOOL hasRestarted;
 @end
 
 @implementation AppDelegate
@@ -58,7 +60,9 @@ static NSString *findProjectDir(void) {
     self.window.releasedWhenClosed = NO;
     [self.window center];
     self.window.frameAutosaveName = @"StudioMain";
-    self.web = [[WKWebView alloc] initWithFrame:frame configuration:[[WKWebViewConfiguration alloc] init]];
+    WKWebViewConfiguration *cfg = [[WKWebViewConfiguration alloc] init];
+    cfg.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
+    self.web = [[WKWebView alloc] initWithFrame:frame configuration:cfg];
     self.web.navigationDelegate = self;
     self.web.UIDelegate = self;
     self.window.contentView = self.web;
@@ -67,15 +71,25 @@ static NSString *findProjectDir(void) {
     [self showMessage:@"正在啟動 Studio…"];
 
     if (!portOpen(kPort) && ![self startServer]) return;
+    [self pollUntilReady];
+}
+
+- (void)pollUntilReady {
+    [self.poll invalidate];
     self.tries = 0;
     self.poll = [NSTimer scheduledTimerWithTimeInterval:0.3 repeats:YES block:^(NSTimer *t) {
         self.tries++;
         if (portOpen(kPort)) {
             [t invalidate];
-            [self.web loadRequest:[NSURLRequest requestWithURL:
-                [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/", kPort]]]];
+            self.poll = nil;
+            NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/", kPort]];
+            NSURLRequest *req = [NSURLRequest requestWithURL:url
+                                                 cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                             timeoutInterval:30.0];
+            [self.web loadRequest:req];
         } else if (self.tries > 100 || (self.server && !self.server.isRunning)) {
             [t invalidate];
+            self.poll = nil;
             [self showMessage:@"Studio 伺服器無法啟動。詳見 ~/Library/Logs/WebAgentTester.log"];
         }
     }];
@@ -106,8 +120,26 @@ static NSString *findProjectDir(void) {
     NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:log];
     self.server.standardOutput = fh;
     self.server.standardError = fh;
+    __weak typeof(self) weakSelf = self;
+    self.server.terminationHandler = ^(NSTask *task) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(self) strongSelf = weakSelf;
+            if (!strongSelf || strongSelf.shuttingDown) return;
+            if (strongSelf.server != task) return;
+            if (!strongSelf.hasRestarted) {
+                strongSelf.hasRestarted = YES;
+                [strongSelf showMessage:@"Studio 伺服器異常退出，正在嘗試重新啟動…"];
+                if ([strongSelf startServer]) {
+                    [strongSelf pollUntilReady];
+                }
+            } else {
+                [strongSelf showMessage:@"Studio 伺服器意外終止。詳見 ~/Library/Logs/WebAgentTester.log"];
+            }
+        });
+    };
     NSError *err = nil;
     if (![self.server launchAndReturnError:&err]) {
+        self.server.terminationHandler = nil;
         [self showMessage:[NSString stringWithFormat:@"無法啟動伺服器：%@", err.localizedDescription]];
         self.server = nil;
         return NO;
@@ -122,11 +154,17 @@ static NSString *findProjectDir(void) {
 }
 
 - (void)stopServer {
+    self.shuttingDown = YES;
+    [self.poll invalidate];
+    self.poll = nil;
     NSTask *t = self.server;
-    if (!t || !t.isRunning) return;
-    [t terminate];
-    for (int i = 0; i < 30 && t.isRunning; i++) usleep(100000);
-    if (t.isRunning) kill(t.processIdentifier, SIGKILL);
+    if (!t) return;
+    t.terminationHandler = nil;
+    if (t.isRunning) {
+        [t terminate];
+        for (int i = 0; i < 30 && t.isRunning; i++) usleep(100000);
+        if (t.isRunning) kill(t.processIdentifier, SIGKILL);
+    }
     self.server = nil;
 }
 
@@ -161,7 +199,7 @@ initiatedByFrame:(WKFrameInfo *)f completionHandler:(void (^)(NSArray<NSURL *> *
     }];
 }
 
-- (void)reload:(id)s { [self.web reload]; }
+- (void)reload:(id)s { [self.web reloadFromOrigin]; }
 
 - (void)buildMenu {
     NSMenu *bar = [[NSMenu alloc] init];

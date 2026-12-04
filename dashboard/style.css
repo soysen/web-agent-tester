@@ -23,7 +23,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; overscroll-behavior: contain; }
 body {
   background: var(--bg); color: var(--text);
   font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -58,13 +58,13 @@ h2:first-child { margin-top: 0; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand strong { display: block; font-size: 14px; }
 .run { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 260px; }
-.logo { width: 22px; height: 22px; border-radius: 6px; background: conic-gradient(from 200deg, var(--accent), #b47cff, var(--ok), var(--accent)); }
+.logo { width: 22px; height: 22px; border-radius: 6px;  }
 .actions { display: flex; align-items: center; gap: 8px; }
 .status { color: var(--muted); min-width: 120px; text-align: right; font-size: 12px; }
 .status.dirty { color: var(--warn); }
 .status.error { color: var(--bad); }
 
-.panel { background: var(--panel); overflow: auto; padding: 14px; min-height: 0; }
+.panel { background: var(--panel); overflow: auto; overscroll-behavior: contain; padding: 14px; min-height: 0; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 .sev-blocker { background: var(--blocker); } .sev-major { background: var(--major); }
 .sev-minor { background: var(--minor); } .sev-cosmetic { background: var(--cosmetic); }
@@ -117,7 +117,7 @@ h2:first-child { margin-top: 0; }
 
 /* the map */
 .map { grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: 0; }
-.map-canvas { position: relative; overflow: hidden; cursor: grab; background:
+.map-canvas { position: relative; overflow: hidden; overscroll-behavior: contain; cursor: grab; background:
   radial-gradient(circle, #232831 1px, transparent 1px) 0 0 / 24px 24px, var(--bg); touch-action: none; }
 .map-canvas.panning { cursor: grabbing; }
 .map-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
@@ -221,3 +221,5 @@ body:not(.static) .actions, body.edited .actions { display: flex; }
   .demo-note { padding: 4px 10px; }
   #map-zoom-in, #map-zoom-out { display: none; }
 }
+
+.logo svg { width: 100%; height: 100%; display: block; }

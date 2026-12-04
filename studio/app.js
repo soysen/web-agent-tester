@@ -7,6 +7,7 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 // Crisp 24x24 Lucide-compatible inline SVG icons (zero emojis)
 const ICONS = {
+  brand: (id) => '<svg viewBox="100 100 824 824" aria-hidden="true"><defs><linearGradient id="bg{ID}" x1="100" y1="100" x2="924" y2="924" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#38BDF8"/><stop offset=".5" stop-color="#2563EB"/><stop offset="1" stop-color="#1E3A8A"/></linearGradient></defs><polygon points="924.0,512.0 924.0,593.6 923.9,619.7 923.8,638.6 923.6,654.0 923.4,667.2 923.1,679.0 922.8,689.5 922.4,699.2 922.0,708.2 921.5,716.5 921.0,724.4 920.4,731.8 919.7,738.8 919.1,745.5 918.3,751.9 917.5,758.1 916.7,763.9 915.8,769.6 914.9,775.0 913.9,780.2 912.8,785.3 911.7,790.2 910.6,794.9 909.4,799.5 908.1,803.9 906.8,808.2 905.4,812.4 904.0,816.5 902.5,820.4 901.0,824.2 899.4,828.0 897.7,831.6 896.0,835.1 894.2,838.5 892.4,841.9 890.5,845.1 888.6,848.3 886.6,851.3 884.5,854.3 882.3,857.2 880.1,860.1 877.9,862.8 875.5,865.5 873.1,868.1 870.7,870.7 868.1,873.1 865.5,875.5 862.8,877.9 860.1,880.1 857.2,882.3 854.3,884.5 851.3,886.6 848.3,888.6 845.1,890.5 841.9,892.4 838.5,894.2 835.1,896.0 831.6,897.7 828.0,899.4 824.2,901.0 820.4,902.5 816.5,904.0 812.4,905.4 808.2,906.8 803.9,908.1 799.5,909.4 794.9,910.6 790.2,911.7 785.3,912.8 780.2,913.9 775.0,914.9 769.6,915.8 763.9,916.7 758.1,917.5 751.9,918.3 745.5,919.1 738.8,919.7 731.8,920.4 724.4,921.0 716.5,921.5 708.2,922.0 699.2,922.4 689.5,922.8 679.0,923.1 667.2,923.4 654.0,923.6 638.6,923.8 619.7,923.9 593.6,924.0 512.0,924.0 430.4,924.0 404.3,923.9 385.4,923.8 370.0,923.6 356.8,923.4 345.0,923.1 334.5,922.8 324.8,922.4 315.8,922.0 307.5,921.5 299.6,921.0 292.2,920.4 285.2,919.7 278.5,919.1 272.1,918.3 265.9,917.5 260.1,916.7 254.4,915.8 249.0,914.9 243.8,913.9 238.7,912.8 233.8,911.7 229.1,910.6 224.5,909.4 220.1,908.1 215.8,906.8 211.6,905.4 207.5,904.0 203.6,902.5 199.8,901.0 196.0,899.4 192.4,897.7 188.9,896.0 185.5,894.2 182.1,892.4 178.9,890.5 175.7,888.6 172.7,886.6 169.7,884.5 166.8,882.3 163.9,880.1 161.2,877.9 158.5,875.5 155.9,873.1 153.3,870.7 150.9,868.1 148.5,865.5 146.1,862.8 143.9,860.1 141.7,857.2 139.5,854.3 137.4,851.3 135.4,848.3 133.5,845.1 131.6,841.9 129.8,838.5 128.0,835.1 126.3,831.6 124.6,828.0 123.0,824.2 121.5,820.4 120.0,816.5 118.6,812.4 117.2,808.2 115.9,803.9 114.6,799.5 113.4,794.9 112.3,790.2 111.2,785.3 110.1,780.2 109.1,775.0 108.2,769.6 107.3,763.9 106.5,758.1 105.7,751.9 104.9,745.5 104.3,738.8 103.6,731.8 103.0,724.4 102.5,716.5 102.0,708.2 101.6,699.2 101.2,689.5 100.9,679.0 100.6,667.2 100.4,654.0 100.2,638.6 100.1,619.7 100.0,593.6 100.0,512.0 100.0,430.4 100.1,404.3 100.2,385.4 100.4,370.0 100.6,356.8 100.9,345.0 101.2,334.5 101.6,324.8 102.0,315.8 102.5,307.5 103.0,299.6 103.6,292.2 104.3,285.2 104.9,278.5 105.7,272.1 106.5,265.9 107.3,260.1 108.2,254.4 109.1,249.0 110.1,243.8 111.2,238.7 112.3,233.8 113.4,229.1 114.6,224.5 115.9,220.1 117.2,215.8 118.6,211.6 120.0,207.5 121.5,203.6 123.0,199.8 124.6,196.0 126.3,192.4 128.0,188.9 129.8,185.5 131.6,182.1 133.5,178.9 135.4,175.7 137.4,172.7 139.5,169.7 141.7,166.8 143.9,163.9 146.1,161.2 148.5,158.5 150.9,155.9 153.3,153.3 155.9,150.9 158.5,148.5 161.2,146.1 163.9,143.9 166.8,141.7 169.7,139.5 172.7,137.4 175.7,135.4 178.9,133.5 182.1,131.6 185.5,129.8 188.9,128.0 192.4,126.3 196.0,124.6 199.8,123.0 203.6,121.5 207.5,120.0 211.6,118.6 215.8,117.2 220.1,115.9 224.5,114.6 229.1,113.4 233.8,112.3 238.7,111.2 243.8,110.1 249.0,109.1 254.4,108.2 260.1,107.3 265.9,106.5 272.1,105.7 278.5,104.9 285.2,104.3 292.2,103.6 299.6,103.0 307.5,102.5 315.8,102.0 324.8,101.6 334.5,101.2 345.0,100.9 356.8,100.6 370.0,100.4 385.4,100.2 404.3,100.1 430.4,100.0 512.0,100.0 593.6,100.0 619.7,100.1 638.6,100.2 654.0,100.4 667.2,100.6 679.0,100.9 689.5,101.2 699.2,101.6 708.2,102.0 716.5,102.5 724.4,103.0 731.8,103.6 738.8,104.3 745.5,104.9 751.9,105.7 758.1,106.5 763.9,107.3 769.6,108.2 775.0,109.1 780.2,110.1 785.3,111.2 790.2,112.3 794.9,113.4 799.5,114.6 803.9,115.9 808.2,117.2 812.4,118.6 816.5,120.0 820.4,121.5 824.2,123.0 828.0,124.6 831.6,126.3 835.1,128.0 838.5,129.8 841.9,131.6 845.1,133.5 848.3,135.4 851.3,137.4 854.3,139.5 857.2,141.7 860.1,143.9 862.8,146.1 865.5,148.5 868.1,150.9 870.7,153.3 873.1,155.9 875.5,158.5 877.9,161.2 880.1,163.9 882.3,166.8 884.5,169.7 886.6,172.7 888.6,175.7 890.5,178.9 892.4,182.1 894.2,185.5 896.0,188.9 897.7,192.4 899.4,196.0 901.0,199.8 902.5,203.6 904.0,207.5 905.4,211.6 906.8,215.8 908.1,220.1 909.4,224.5 910.6,229.1 911.7,233.8 912.8,238.7 913.9,243.8 914.9,249.0 915.8,254.4 916.7,260.1 917.5,265.9 918.3,272.1 919.1,278.5 919.7,285.2 920.4,292.2 921.0,299.6 921.5,307.5 922.0,315.8 922.4,324.8 922.8,334.5 923.1,345.0 923.4,356.8 923.6,370.0 923.8,385.4 923.9,404.3 924.0,430.4" fill="url(#bg{ID})"/><g fill="none" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><rect x="232" y="288" width="430" height="336" rx="44"/><line x1="232" y1="372" x2="662" y2="372" stroke-linecap="butt"/><polyline points="318,520 410,450 500,530" stroke-width="18"/><rect x="572" y="404" width="208" height="340" rx="48" fill="#2563EB"/><polyline points="622,576 664,618 730,532"/></g><g fill="#FFFFFF"><circle cx="318" cy="520" r="24"/><circle cx="410" cy="450" r="24"/><circle cx="500" cy="530" r="24"/></g></svg>'.replaceAll("{ID}", id),
   layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>',
   globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
@@ -204,7 +205,7 @@ function makeCopyFixButton(url, issue, hitContext = "", labelText = "複製修�
 // ---------- Static Icons, Resizable Split Pane & Dialog Setup ----------
 
 function mountStaticIcons() {
-  $("#brand-icon").innerHTML = ICONS.layers;
+  $("#brand-icon").innerHTML = ICONS.brand("a");
   $("#icon-globe").innerHTML = ICONS.globe;
   $("#icon-search").innerHTML = ICONS.search;
   $("#icon-sliders").innerHTML = ICONS.sliders;
@@ -216,7 +217,7 @@ function mountStaticIcons() {
   $("#icon-stop").innerHTML = ICONS.stop;
   $("#icon-rerun").innerHTML = ICONS.rotateCcw;
   $("#theme-toggle").innerHTML = ICONS.sunMoon;
-  $("#icon-empty").innerHTML = ICONS.layers;
+  $("#icon-empty").innerHTML = ICONS.brand("b");
 }
 
 function stepCardFrame(personaId, delta) {
@@ -238,7 +239,35 @@ function stepCardFrame(personaId, delta) {
 function initFormAndDialog() {
   const dialog = $("#inspector-dialog");
   $("#dialog-close").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => { S.lightboxCtx = null; });
+  dialog.addEventListener("close", () => {
+    S.lightboxCtx = null;
+    dialog.classList.remove("is-map-modal");
+    $("#dialog-body").replaceChildren();
+  });
+
+  // 阻斷 Safari / macOS WKWebView 觸控板滾輪從 Modal / backdrop 穿透到背景頁
+  dialog.addEventListener("wheel", (ev) => {
+    if (dialog.classList.contains("is-map-modal")) {
+      ev.preventDefault();
+      return;
+    }
+    const body = $("#dialog-body");
+    if (!body || !body.contains(ev.target)) {
+      ev.preventDefault();
+      return;
+    }
+    const canScrollY = body.scrollHeight > body.clientHeight + 1;
+    const canScrollX = body.scrollWidth > body.clientWidth + 1;
+    if (!canScrollY && !canScrollX) {
+      ev.preventDefault();
+      return;
+    }
+    if (canScrollY && ev.deltaY !== 0) {
+      const atTop = body.scrollTop <= 0 && ev.deltaY < 0;
+      const atBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 1 && ev.deltaY > 0;
+      if (atTop || atBottom) ev.preventDefault();
+    }
+  }, { passive: false });
 
   if (!("closedBy" in HTMLDialogElement.prototype)) {
     dialog.addEventListener("click", (ev) => {
@@ -624,13 +653,17 @@ function renderWorkspace(run) {
     kpi("手機評分", st.mAvg, "score"),
     kpi("桌機評分", st.dAvg, "score")
   );
+  const allFlows = cards.flatMap((c) => (c.findings && Array.isArray(c.findings.flows) ? c.findings.flows.filter((f) => f && f.name) : []));
+  const doneFlows = allFlows.filter((f) => f.completed === true).length;
+  const flowSuffix = allFlows.length ? ` · 流程覆蓋 ${doneFlows}/${allFlows.length}` : "";
+
   $("#metric-progress-bar").parentElement.hidden = !running;
   $("#metric-progress-bar").style.width = `${Math.max(12, pct)}%`;
   $("#verdict-foot").textContent = running
-    ? `執行中 · 已完成 ${doneCount}/${cards.length} 台裝置`
+    ? `執行中 · 已完成 ${doneCount}/${cards.length} 台裝置${flowSuffix}`
     : `${cards.length} 台裝置 · 雙端共通 ${st.both} · 僅手機 ${st.mobileOnly} · 僅桌機 ${st.desktopOnly} · ${
         tu.available && tu.total_tokens ? `Token ${fmtCompact(tu.total_tokens)}` : "0 Token"
-      }`;
+      }${flowSuffix}`;
   $("#tab-issues-count").textContent = st.total;
   $("#tab-devices-count").textContent = cards.length;
   $("#btn-open-map").disabled = !run.has_map;
@@ -1181,14 +1214,24 @@ function renderVerticalStream(run) {
         ? h("div", { class: "stream-summary-bar" }, h("strong", {}, "重點摘要："), summaryText)
         : null;
 
+      const navSteps = c.findings && c.findings.actions != null ? c.findings.actions : c.nav_steps;
       const flowList = c.findings && Array.isArray(c.findings.flows) ? c.findings.flows.filter((f) => f && f.name) : [];
       const flowBar = flowList.length
         ? h(
             "div",
             { class: "stream-summary-bar" },
-            h("strong", {}, `流程覆蓋（${flowList.filter((f) => f.completed === true).length}/${flowList.length} 完成，導覽 ${c.findings.actions ?? "?"} 步）：`),
+            h(
+              "strong",
+              {},
+              `流程覆蓋（${flowList.filter((f) => f.completed === true).length}/${flowList.length} 完成，導覽 ${navSteps ?? "?"}${c.nav_budget ? `/${c.nav_budget}` : ""} 步）：`
+            ),
             ...flowList.map((f) =>
-              h("div", {}, `${f.completed === true ? "✅" : "⚠️"} ${f.name}：${f.start || ""} → ${f.reached || ""}${f.blocker ? `（阻擋：${f.blocker}）` : ""}`)
+              h(
+                "div",
+                { style: "display:flex;align-items:center;gap:6px;margin-top:3px" },
+                iconNode(f.completed === true ? "checkCircle" : "alert", "muted"),
+                h("span", {}, `${f.name}：${f.start || ""} → ${f.reached || ""}${f.blocker ? `（阻擋：${f.blocker}）` : ""}`)
+              )
             )
           )
         : null;
@@ -1275,7 +1318,7 @@ function renderVerticalStream(run) {
               "div",
               { class: "muted-note", style: "padding: 4px 0;" },
               c.status === "running"
-                ? `已擷取 ${c.screenshots.length} 張畫面（共 ${c.steps} 步操作），正在探索並產出中文癥結與修正建議…`
+                ? `已擷取 ${c.screenshots.length} 張畫面（共 ${c.steps} 步操作${navSteps != null ? ` · 導覽 ${navSteps}${c.nav_budget ? `/${c.nav_budget}` : ""} 步` : ""}），正在探索並產出中文癥結與修正建議…`
                 : c.status === "failed"
                 ? c.log_tail || "未產出結構化報告"
                 : "此裝置未發現版面破版、阻斷錯誤或無障礙問題。"
@@ -1353,6 +1396,7 @@ function renderVerticalStream(run) {
             "div",
             { class: "stream-badges" },
             tokenBadge,
+            navSteps != null ? h("span", { class: "sh-badge outline tabular" }, `導覽 ${navSteps}${c.nav_budget ? `/${c.nav_budget}` : ""} 步`) : null,
             score ? h("span", { class: "sh-badge outline tabular" }, `評分 ${score}`) : null,
             h("span", { class: "sh-badge tabular" }, `${issues.length} 項問題`),
             statusBadge
@@ -1412,7 +1456,9 @@ function openLightbox(runId, card, file) {
   const idx = Math.max(0, card.screenshots.indexOf(file));
   S.lightboxCtx = { runId, card, index: idx };
   renderLightboxFrame();
-  $("#inspector-dialog").showModal();
+  const dlg = $("#inspector-dialog");
+  dlg.classList.remove("is-map-modal");
+  dlg.showModal();
 }
 
 async function openMapModal() {
@@ -1426,9 +1472,13 @@ async function openMapModal() {
   const ext = $("#dialog-ext-link");
   ext.href = res.map_url;
   ext.hidden = false;
-  $("#dialog-body").replaceChildren(
-    h("iframe", { src: res.map_url, class: "map-modal-frame", title: "互動式畫面地圖" })
-  );
+  const embedUrl = `${res.map_url}${res.map_url.includes("?") ? "&" : "?"}embed=1`;
+  const iframe = h("iframe", { src: embedUrl, class: "map-modal-frame", title: "互動式畫面地圖" });
+  iframe.addEventListener("load", () => {
+    try { iframe.contentWindow?.focus(); } catch { /* ignore focus errors */ }
+  });
+  dlg.classList.add("is-map-modal");
+  $("#dialog-body").replaceChildren(iframe);
   dlg.showModal();
 }
 
@@ -1502,6 +1552,23 @@ async function buildReportHtml(run, { autoPrint = false } = {}) {
     })
     .join("");
 
+  const flowEntries = cards.flatMap((c) =>
+    (c.findings && Array.isArray(c.findings.flows) ? c.findings.flows : [])
+      .filter((f) => f && f.name)
+      .map((f) => ({ persona: c.persona, ...f }))
+  );
+  const doneFlows = flowEntries.filter((f) => f.completed === true).length;
+  const flowRows = flowEntries
+    .map((f) => {
+      const route = [f.start, f.reached].filter(Boolean).join(" → ") || "—";
+      const ok = f.completed === true;
+      return `<tr><td class="nw">${escHtml(f.persona)}</td><td><strong>${escHtml(f.name)}</strong></td>
+        <td>${escHtml(route)}</td>
+        <td class="nw"><span class="tag ${ok ? "ok" : "major"}">${ok ? "完成" : "未完成"}</span></td>
+        <td>${escHtml(f.blocker || "—")}</td></tr>`;
+    })
+    .join("");
+
   return `<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>測試報告 ${escHtml(run.run_id)}</title>
@@ -1514,10 +1581,11 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px;padding-bo
 .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0}
 .kpi{border:1px solid #e4e4e7;border-radius:8px;padding:10px;text-align:center}.kpi span{display:block;font-size:22px;font-weight:700}.kpi small{color:#71717a}
 .kpi.bad span{color:#dc2626}.kpi.warn span{color:#b45309}
-table{width:100%;border-collapse:collapse;table-layout:auto}td{padding:8px 8px;border-bottom:1px solid #e4e4e7;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
+table{width:100%;border-collapse:collapse;table-layout:auto}td,th{padding:8px 8px;border-bottom:1px solid #e4e4e7;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;text-align:left}
+th{font-size:12px;color:#52525b;font-weight:600}
 .m{color:#52525b;font-size:12.5px;margin-top:2px}.nw{white-space:nowrap;overflow-wrap:normal}.th{width:96px}.th img{width:84px;border:1px solid #e4e4e7;border-radius:4px;display:block}
 td:last-child:not(.nw){width:auto}table.issues td:last-child{width:110px;white-space:normal}
-.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid #d4d4d8}.tag.blocker{background:#fee2e2;color:#dc2626;border-color:#fecaca}.tag.major{background:#fef3c7;color:#b45309;border-color:#fde68a}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid #d4d4d8}.tag.ok{background:#dcfce7;color:#15803d;border-color:#bbf7d0}.tag.blocker{background:#fee2e2;color:#dc2626;border-color:#fecaca}.tag.major{background:#fef3c7;color:#b45309;border-color:#fde68a}
 .foot{margin-top:28px;color:#71717a;font-size:12px}
 @media print{body{padding:0}h2{break-after:avoid}tr{break-inside:avoid}}
 </style></head><body>
@@ -1530,6 +1598,7 @@ td:last-child:not(.nw){width:auto}table.issues td:last-child{width:110px;white-s
 <div class="kpi"><span>${st.other}</span><small>其他問題</small></div>
 <div class="kpi"><span>${escHtml(st.mAvg)}</span><small>手機評分 / 10</small></div>
 <div class="kpi"><span>${escHtml(st.dAvg)}</span><small>桌機評分 / 10</small></div></div>
+${flowEntries.length ? `<h2>流程覆蓋摘要（${doneFlows} / ${flowEntries.length} 完成）</h2><table><thead><tr><th>裝置</th><th>流程名稱</th><th>起點 → 終點</th><th>狀態</th><th>阻擋點</th></tr></thead><tbody>${flowRows}</tbody></table>` : ""}
 <h2>重點問題（前 ${Math.min(TOP_N, st.total)} 項，共 ${st.total} 項）</h2>
 ${top.length ? `<table class="issues">${issueRows}</table>` : "<p>未發現問題。</p>"}
 ${st.total > TOP_N ? `<p class="m">其餘 ${st.total - TOP_N} 項請於測試台「重點問題」分頁查看。</p>` : ""}
@@ -1578,13 +1647,32 @@ async function boot() {
 
   $("#btn-dl-pdf").addEventListener("click", async () => {
     if (!S.currentRun) return;
-    const w = window.open("", "_blank");
-    if (!w) { flashVerdictTip("瀏覽器封鎖了彈出視窗，請允許後再試"); return; }
-    w.document.write("<p style='font:14px sans-serif;padding:24px'>正在產生報告…</p>");
-    const html = await buildReportHtml(S.currentRun, { autoPrint: true });
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
+    flashVerdictTip("正在準備列印視窗…");
+    const html = await buildReportHtml(S.currentRun, { autoPrint: false });
+    const oldFrame = $("#pdf-print-frame");
+    if (oldFrame) oldFrame.remove();
+    const frame = h("iframe", {
+      id: "pdf-print-frame",
+      "aria-hidden": "true",
+      style: "position:fixed;inline-size:0;block-size:0;border:0;opacity:0;pointer-events:none",
+    });
+    const cleanup = () => { setTimeout(() => frame.remove(), 1000); };
+    frame.addEventListener("load", () => {
+      const cw = frame.contentWindow;
+      if (!cw) { cleanup(); return; }
+      cw.addEventListener("afterprint", cleanup, { once: true });
+      setTimeout(() => {
+        try {
+          cw.focus();
+          cw.print();
+        } catch {
+          flashVerdictTip("列印啟動失敗，請改用「HTML 報告」下載後列印");
+          cleanup();
+        }
+      }, 150);
+    }, { once: true });
+    frame.srcdoc = html;
+    document.body.append(frame);
   });
 
   $("#btn-rerun-cfg").addEventListener("click", () => {

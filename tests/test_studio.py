@@ -4,11 +4,13 @@ import json
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -105,6 +107,62 @@ class StudioUnitTests(unittest.TestCase):
                 cp = ord(ch)
                 self.assertFalse(0x1F300 <= cp <= 0x1FAFF, f"Emoji {ch!r} found in studio/{fname}")
 
+    def test_start_run_preserves_max_nav_14_and_sets_web_max_scroll(self):
+        captured_envs = []
+        done = threading.Event()
+
+        class FakeProc:
+            returncode = 0
+
+            def communicate(self):
+                done.set()
+                return ("", None)
+
+            def poll(self):
+                return 0
+
+        def fake_popen(cmd, cwd=None, env=None, stdout=None, stderr=None, text=None):
+            captured_envs.append(dict(env or {}))
+            return FakeProc()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr = studio.StudioManager(Path(tmp))
+            with (
+                mock.patch.object(studio, "playwright_browsers_ready", return_value=True),
+                mock.patch.object(studio.subprocess, "Popen", side_effect=fake_popen),
+                mock.patch.object(studio.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="")),
+            ):
+                meta = mgr.start_run(
+                    {"url": "https://example.com", "personas": ["tom"], "mode": "robot", "max_nav": 14}
+                )
+                self.assertTrue(done.wait(timeout=5))
+            # Give coordinator thread a moment to settle
+            for _ in range(50):
+                with mgr.lock:
+                    if meta["run_id"] not in mgr.active_procs:
+                        break
+                time.sleep(0.02)
+
+        self.assertEqual(meta["max_nav"], 14)
+        self.assertEqual(len(captured_envs), 1)
+        self.assertEqual(captured_envs[0]["WEB_MAX_NAV"], "14")
+        self.assertEqual(captured_envs[0]["WEB_MAX_SCROLL"], "2")
+
+    def test_shutdown_terminates_active_procs_and_map_servers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr = studio.StudioManager(Path(tmp))
+            p_run = mock.Mock()
+            p_run.poll.return_value = None
+            p_map = mock.Mock()
+            p_map.poll.return_value = None
+            mgr.active_procs["r1"] = [p_run]
+            mgr.map_servers["r1"] = (p_map, 9999)
+            mgr.shutdown()
+            p_run.terminate.assert_called_once()
+            p_map.terminate.assert_called_once()
+            self.assertEqual(mgr.active_procs, {})
+            self.assertEqual(mgr.map_servers, {})
+
 
 class StudioServerTests(unittest.TestCase):
     def setUp(self):
@@ -146,6 +204,15 @@ class StudioServerTests(unittest.TestCase):
             self.assertEqual(r.status, 200)
             self.assertIn("Web Testing Studio", html)
 
+        for path, expected_mime in (
+            ("/favicon.svg", "image/svg+xml"),
+            ("/favicon.ico", "image/x-icon"),
+            ("/apple-touch-icon.png", "image/png"),
+        ):
+            with urllib.request.urlopen(self.base + path, timeout=10) as r:
+                self.assertEqual(r.status, 200)
+                self.assertTrue((r.headers.get("Content-Type") or "").startswith(expected_mime), (path, r.headers.get("Content-Type")))
+
         code, doc = self.get_json("/api/doctor")
         self.assertEqual(code, 200)
         self.assertIn("playwright", doc)
@@ -176,8 +243,22 @@ class StudioServerTests(unittest.TestCase):
             png.write_bytes(b"\x89PNG\r\n\x1a\n")
             tr.on_screen(str(png), {"w": w, "h": h, "elements": [{"kind": "button", "name": "Start", "value": "", "x": 20, "y": 20, "w": 100, "h": 40}]})
             tr.on_action("tap", ["70", "40"], {"ok": True})
+            (pdir / "nav.json").write_text(
+                json.dumps({"nav_steps": 3, "nav_budget": 14, "steps": [{"n": 1}, {"n": 2}, {"n": 3}]}),
+                encoding="utf-8",
+            )
             (pdir / "findings.json").write_text(
-                json.dumps({"score": 9, "form_factor": ff, "issues": []}),
+                json.dumps(
+                    {
+                        "score": 9,
+                        "form_factor": ff,
+                        "actions": 3,
+                        "flows": [
+                            {"name": "登入流程", "start": "首頁", "reached": "儀表板", "completed": True, "blocker": ""}
+                        ],
+                        "issues": [],
+                    }
+                ),
                 encoding="utf-8",
             )
             (pdir / "report.md").write_text(f"# {pid} OK\n", encoding="utf-8")
@@ -191,6 +272,11 @@ class StudioServerTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue(detail["has_map"])
         self.assertEqual(len(detail["cards"]), 2)
+        self.assertEqual(detail["cards"][0]["nav_steps"], 3)
+        self.assertEqual(detail["cards"][0]["nav_budget"], 14)
+        self.assertIn("流程覆蓋", detail["summary_md"])
+        self.assertIn("流程覆蓋摘要", detail["summary_md"])
+        self.assertIn("登入流程", detail["summary_md"])
         ev01 = detail["cards"][0]["screen_events"].get("01")
         self.assertIsNotNone(ev01)
         self.assertIn("點擊「Start」", ev01["label"])

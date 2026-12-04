@@ -11,6 +11,7 @@ screen path map (scripts/dashboard.py).
 """
 
 import argparse
+import atexit
 import concurrent.futures
 import contextlib
 import datetime
@@ -21,6 +22,7 @@ import re
 import secrets
 import shlex
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -41,6 +43,9 @@ STATIC_FILES = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
+    "/favicon.ico": ("favicon.ico", "image/x-icon"),
+    "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
 }
 SAFE_ID = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}$")
 SCREEN_FILE = re.compile(r"^(\d{1,4})\.(png|svg)$")
@@ -432,6 +437,16 @@ def build_chinese_summary(meta, cross, cards, token_usage):
     major_n = sum(1 for x in items if x.get("severity") == "major")
     minor_n = sum(1 for x in items if x.get("severity") in ("minor", "cosmetic"))
 
+    flow_entries = []
+    for c in cards or ():
+        f_list = ((c.get("findings") or {}).get("flows")) or []
+        if not isinstance(f_list, list):
+            continue
+        for fl in f_list:
+            if isinstance(fl, dict) and fl.get("name"):
+                flow_entries.append((c.get("persona") or "", fl))
+    done_flows = sum(1 for _, fl in flow_entries if fl.get("completed") is True)
+
     lines = [
         f"# 雙端測試重點報告",
         "",
@@ -440,10 +455,20 @@ def build_chinese_summary(meta, cross, cards, token_usage):
         f"- **問題統計**：共 **{len(items)}** 項不重複問題（阻斷 {blocker_n} · 重大 {major_n} · 次要/微瑕 {minor_n}）",
         f"- **分佈範圍**：雙端共通 {counts.get('both', 0)} 項 ｜ 僅手機端 {counts.get('mobile_only', 0)} 項 ｜ 僅桌機端 {counts.get('desktop_only', 0)} 項",
     ]
+    if flow_entries:
+        lines.append(f"- **流程覆蓋**：完成 **{done_flows} / {len(flow_entries)}** 條關鍵流程")
     if token_usage.get("available"):
         lines.append(
             f"- **Token 消耗**：淨計費 **{token_usage['total_tokens']:,}** tokens（新增輸入 {token_usage['input_tokens']:,} + 輸出 {token_usage['output_tokens']:,}）｜ 快取命中讀取 {token_usage['cache_read_tokens']:,} tokens（快取率 {token_usage['cache_hit_rate']}%，共 {token_usage['turns']} 回合）"
         )
+    if flow_entries:
+        esc = lambda s: str(s or "").replace("|", "\\|").replace("\n", " ").strip()
+        lines.extend(["", "## 流程覆蓋摘要", "", "| 裝置 | 流程名稱 | 起點 → 終點 | 狀態 | 阻擋點 |", "| --- | --- | --- | --- | --- |"])
+        for pid, fl in flow_entries:
+            route = f"{esc(fl.get('start'))} → {esc(fl.get('reached'))}".strip(" →") or "—"
+            status = "完成" if fl.get("completed") is True else "未完成"
+            blocker = esc(fl.get("blocker")) or "—"
+            lines.append(f"| {esc(pid)} | {esc(fl.get('name'))} | {route} | {status} | {blocker} |")
     lines.extend(["", "## 優先處理重點問題", ""])
     if not items:
         lines.append("目前已完成探索之裝置均未回報版面破版、阻斷錯誤或無障礙異常。")
@@ -681,7 +706,14 @@ class StudioManager:
                     if SCREEN_FILE.match(f.name):
                         shots.append(f.name)
             trace = read_json(pdir / "trace.json") if pdir else None
+            nav = read_json(pdir / "nav.json") if pdir else None
             findings = read_json(pdir / "findings.json") if pdir else None
+            nav_steps = int(nav["nav_steps"]) if isinstance(nav, dict) and isinstance(nav.get("nav_steps"), (int, float)) else None
+            nav_budget = (
+                int(nav["nav_budget"])
+                if isinstance(nav, dict) and isinstance(nav.get("nav_budget"), (int, float))
+                else (int(meta["max_nav"]) if isinstance(meta.get("max_nav"), (int, float)) else None)
+            )
             report_md = ""
             if pdir and (pdir / "report.md").is_file():
                 with contextlib.suppress(OSError):
@@ -713,6 +745,8 @@ class StudioManager:
                     "screenshots": shots,
                     "latest_screen": shots[-1] if shots else None,
                     "steps": step_count,
+                    "nav_steps": nav_steps,
+                    "nav_budget": nav_budget,
                     "has_trace": bool(trace),
                     "screen_events": extract_screen_events(trace),
                     "usage": usage,
@@ -765,7 +799,7 @@ class StudioManager:
         plan_obj = next((p for p in PLANS if p["id"] == plan_id), PLANS[0])
         custom_goal = str(payload.get("custom_goal") or "").strip()
         concurrency = max(1, min(6, int(payload.get("concurrency") or 2)))
-        max_nav = max(1, min(10, int(payload.get("max_nav") or 4)))
+        max_nav = max(1, min(20, int(payload.get("max_nav") or 8)))
         headed = bool(payload.get("headed"))
         model = str(payload.get("model") or "sonnet").strip()
         llm_base_url = str(payload.get("llm_base_url") or "").strip()
@@ -855,6 +889,7 @@ class StudioManager:
                     "WEB_IGNORE_HTTPS_ERRORS": "true",
                     "WEB_HEADED": "true" if headed else "false",
                     "WEB_MAX_NAV": str(max_nav),
+                    "WEB_MAX_SCROLL": "2",
                     "WEB_TRACE_DIR": str(p_out),
                     "RUNNER_TEMP": str(tmp_dir),
                     "BRIEF": brief_path,
@@ -1132,6 +1167,24 @@ SUMMARY_CREDIT=0 python3 scripts/summarize.py {run_dir} > {run_dir}/SUMMARY.md
             time.sleep(0.15)
         return f"http://127.0.0.1:{port}/"
 
+    def shutdown(self):
+        with self.lock:
+            procs = [p for plist in self.active_procs.values() for p in plist]
+            maps = [p for p, _ in self.map_servers.values()]
+            self.active_procs.clear()
+            self.map_servers.clear()
+        for p in (*procs, *maps):
+            if p.poll() is None:
+                with contextlib.suppress(Exception):
+                    p.terminate()
+        for p in (*procs, *maps):
+            if p.poll() is None:
+                with contextlib.suppress(Exception):
+                    p.wait(timeout=2)
+            if p.poll() is None:
+                with contextlib.suppress(Exception):
+                    p.kill()
+
 
 def make_handler(manager):
     class Handler(BaseHTTPRequestHandler):
@@ -1225,6 +1278,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     manager = StudioManager(args.runs_dir)
+    atexit.register(manager.shutdown)
+
+    def _on_sigterm(signum, frame):
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, _on_sigterm)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(manager))
     url = f"http://127.0.0.1:{server.server_port}/"
     print(f"Web Testing Studio ready at {url}  (Ctrl+C to stop)")
@@ -1232,9 +1291,10 @@ def main(argv=None):
         threading.Timer(0.4, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, SystemExit):
         pass
     finally:
+        manager.shutdown()
         server.server_close()
     return 0
 

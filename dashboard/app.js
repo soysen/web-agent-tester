@@ -598,24 +598,86 @@ function applyPan(box) {
 
 function wireMap() {
   const view = $("#map-canvas");
+  const side = $("#map-side");
   let drag = null;
-  view.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, px: S.mapPan.x, py: S.mapPan.y, moved: false }; S.mapDragged = false; });
-  window.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; S.mapDragged = true; view.classList.add("panning"); }
-    if (drag.moved) { S.mapPan.x = drag.px + dx; S.mapPan.y = drag.py + dy; $("#map-world").style.transform = `translate(${S.mapPan.x}px, ${S.mapPan.y}px) scale(${S.mapPan.k})`; }
+  const applyTransform = () => {
+    $("#map-world").style.transform = `translate(${S.mapPan.x}px, ${S.mapPan.y}px) scale(${S.mapPan.k})`;
+  };
+  view.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !S.mapPan || e.target.closest(".map-tools, .map-legend")) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, px: S.mapPan.x, py: S.mapPan.y, moved: false, captured: false };
+    S.mapDragged = false;
+    if (!e.target.closest(".map-node")) {
+      try { view.setPointerCapture(e.pointerId); drag.captured = true; } catch (_) {}
+    }
   });
-  window.addEventListener("pointerup", () => { drag = null; view.classList.remove("panning"); setTimeout(() => { S.mapDragged = false; }, 0); });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) {
+      drag.moved = true;
+      S.mapDragged = true;
+      view.classList.add("panning");
+      if (!drag.captured) {
+        try { view.setPointerCapture(drag.id); drag.captured = true; } catch (_) {}
+      }
+    }
+    if (drag.moved) {
+      S.mapPan.x = drag.px + dx;
+      S.mapPan.y = drag.py + dy;
+      applyTransform();
+    }
+  });
+  const endDrag = (e) => {
+    if (!drag) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== drag.id) return;
+    if (drag.captured && view.hasPointerCapture && view.hasPointerCapture(drag.id)) {
+      try { view.releasePointerCapture(drag.id); } catch (_) {}
+    }
+    drag = null;
+    view.classList.remove("panning");
+    setTimeout(() => { S.mapDragged = false; }, 0);
+  };
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  view.addEventListener("lostpointercapture", endDrag);
+
   view.addEventListener("wheel", (e) => {
     e.preventDefault();
-    const r = view.getBoundingClientRect();
-    const mx = e.clientX - r.left, my = e.clientY - r.top;
-    const k = Math.min(2, Math.max(0.25, S.mapPan.k * Math.exp(-e.deltaY * 0.0015)));
-    S.mapPan.x = mx - (mx - S.mapPan.x) * (k / S.mapPan.k);
-    S.mapPan.y = my - (my - S.mapPan.y) * (k / S.mapPan.k);
-    S.mapPan.k = k;
-    $("#map-world").style.transform = `translate(${S.mapPan.x}px, ${S.mapPan.y}px) scale(${k})`;
+    if (!S.mapPan) return;
+    const isDiscreteWheel = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 100 && Math.abs(e.deltaY) % 20 === 0);
+    if (e.ctrlKey || e.metaKey || isDiscreteWheel) {
+      const r = view.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      const sens = e.ctrlKey ? 0.01 : 0.0015;
+      const k = Math.min(2, Math.max(0.25, S.mapPan.k * Math.exp(-e.deltaY * sens)));
+      S.mapPan.x = mx - (mx - S.mapPan.x) * (k / S.mapPan.k);
+      S.mapPan.y = my - (my - S.mapPan.y) * (k / S.mapPan.k);
+      S.mapPan.k = k;
+    } else {
+      S.mapPan.x -= e.deltaX;
+      S.mapPan.y -= e.deltaY;
+    }
+    applyTransform();
+  }, { passive: false });
+
+  document.addEventListener("wheel", (e) => {
+    if (e.defaultPrevented) return;
+    if (!side || !side.contains(e.target)) {
+      e.preventDefault();
+      return;
+    }
+    for (let el = e.target; el && el !== document.documentElement; el = el.parentElement) {
+      if (!side.contains(el)) break;
+      const cs = getComputedStyle(el);
+      const scrollY = (cs.overflowY === "auto" || cs.overflowY === "scroll") && el.scrollHeight > el.clientHeight + 1;
+      const scrollX = (cs.overflowX === "auto" || cs.overflowX === "scroll") && el.scrollWidth > el.clientWidth + 1;
+      const moveY = scrollY && e.deltaY !== 0 && ((e.deltaY < 0 && el.scrollTop > 0) || (e.deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1));
+      const moveX = scrollX && e.deltaX !== 0 && ((e.deltaX < 0 && el.scrollLeft > 0) || (e.deltaX > 0 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1));
+      if (moveY || moveX) return;
+      if (el === side) break;
+    }
+    e.preventDefault();
   }, { passive: false });
   $("#map-fit").onclick = () => { S.mapPan = null; S.fitAll = true; renderMap(); S.fitAll = false; };
   const zoom = (f) => {
@@ -624,7 +686,7 @@ function wireMap() {
     S.mapPan.x = vw - (vw - S.mapPan.x) * (k / S.mapPan.k);
     S.mapPan.y = vh - (vh - S.mapPan.y) * (k / S.mapPan.k);
     S.mapPan.k = k;
-    $("#map-world").style.transform = `translate(${S.mapPan.x}px, ${S.mapPan.y}px) scale(${k})`;
+    applyTransform();
   };
   $("#map-zoom-in").onclick = () => zoom(1.25);
   $("#map-zoom-out").onclick = () => zoom(0.8);
@@ -857,7 +919,10 @@ async function start() {
   if (!S.data.personas.length) { $("#loading").textContent = "No trace.json in this run."; return; }
   $("#run-name").textContent = S.data.run;
   $("#app-name").textContent = `App map · ${appName()}`;
-  try { if (!localStorage.getItem("mapHelpSeen")) { $("#help-box").hidden = false; localStorage.setItem("mapHelpSeen", "1"); } } catch (_) { /* private window: no first-visit help */ }
+  const isEmbed = new URLSearchParams(location.search).get("embed") === "1";
+  if (!isEmbed) {
+    try { if (!localStorage.getItem("mapHelpSeen")) { $("#help-box").hidden = false; localStorage.setItem("mapHelpSeen", "1"); } } catch (_) { /* private window: no first-visit help */ }
+  }
   if (S.data.static) {
     document.body.classList.add("static");
     $("#save").textContent = "Download";
